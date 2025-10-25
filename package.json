@@ -1,0 +1,54 @@
+{
+  "name": "mgnrega-dashboard",
+  "version": "1.0.0",
+  "description": "MGNREGA District Performance Dashboard for Rural India",
+  "main": "index.js",
+  "scripts": {
+    "start": "docker-compose up -d",
+    "stop": "docker-compose down",
+    "restart": "docker-compose restart",
+    "logs": "docker-compose logs -f",
+    "build": "docker-compose build",
+    "deploy": "./deploy.sh",
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "cd backend && npm run dev",
+    "dev:frontend": "cd frontend && npm run dev",
+    "sync": "cd backend && npm run sync",
+    "test": "npm run test:backend && npm run test:frontend",
+    "test:backend": "cd backend && npm test",
+    "test:frontend": "cd frontend && npm test",
+    "clean": "docker-compose down -v --remove-orphans && docker system prune -f",
+    "backup": "docker-compose exec mongo mongodump --out /backup",
+    "restore": "docker-compose exec mongo mongorestore /backup"
+  },
+  "keywords": [
+    "mgnrega",
+    "rural-india",
+    "dashboard",
+    "employment",
+    "government",
+    "data-visualization",
+    "hindi",
+    "accessibility"
+  ],
+  "author": "MGNREGA Dashboard Team",
+  "license": "MIT",
+  "devDependencies": {
+    "concurrently": "^8.2.0"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=8.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-org/mgnrega-dashboard.git"
+  },
+  "bugs": {
+    "url": "https://github.com/your-org/mgnrega-dashboard/issues"
+  },
+  "homepage": "https://github.com/your-org/mgnrega-dashboard#readme"
+}
+
+
+

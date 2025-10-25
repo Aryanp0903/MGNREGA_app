@@ -1,0 +1,119 @@
+version: '3.8'
+
+services:
+  # MongoDB Database
+  mongo:
+    image: mongo:7.0
+    container_name: mgnrega-mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password123
+      MONGO_INITDB_DATABASE: mgnrega
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+      - ./mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    networks:
+      - mgnrega-network
+
+  # Redis Cache
+  redis:
+    image: redis:7.2-alpine
+    container_name: mgnrega-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - mgnrega-network
+
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: mgnrega-backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      MONGODB_URI: mongodb://admin:password123@mongo:27017/mgnrega?authSource=admin
+      REDIS_URL: redis://redis:6379
+      DATA_GOV_API_KEY: ${DATA_GOV_API_KEY}
+      MGNREGA_RESOURCE_ID: ${MGNREGA_RESOURCE_ID}
+      FRONTEND_URL: http://localhost:3001
+    ports:
+      - "3000:3000"
+    depends_on:
+      - mongo
+      - redis
+    volumes:
+      - ./backend/logs:/app/logs
+    networks:
+      - mgnrega-network
+
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: mgnrega-frontend
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost:3000/api
+    ports:
+      - "3001:3001"
+    depends_on:
+      - backend
+    networks:
+      - mgnrega-network
+
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: mgnrega-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - mgnrega-network
+
+  # Data Sync Worker (Cron Job)
+  sync-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: mgnrega-sync
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      MONGODB_URI: mongodb://admin:password123@mongo:27017/mgnrega?authSource=admin
+      DATA_GOV_API_KEY: ${DATA_GOV_API_KEY}
+      MGNREGA_RESOURCE_ID: ${MGNREGA_RESOURCE_ID}
+    command: ["node", "src/workers/sync.js"]
+    depends_on:
+      - mongo
+    volumes:
+      - ./backend/logs:/app/logs
+    networks:
+      - mgnrega-network
+
+volumes:
+  mongo_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  mgnrega-network:
+    driver: bridge
